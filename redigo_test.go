@@ -2,12 +2,13 @@ package redigo
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
 
 const (
-	expireSeconds = 60
+	expireSeconds = 60 * time.Second
 	redisAddress  = "127.0.0.1:6379"
 	redisPassword = "123456"
 )

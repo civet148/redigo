@@ -3,6 +3,7 @@ package redigo
 import (
 	"crypto/tls"
 	"fmt"
+	"math/rand"
 	"time"
 )
 
@@ -162,9 +163,9 @@ func parseSetOptions(opts ...SetOption) *setOptions {
 }
 
 // WithEX set EX option
-func WithEX(expire int64) SetOption {
+func WithEX(expiry time.Duration) SetOption {
 	return func(o *setOptions) {
-		o.ex = expire
+		o.ex = int64(expiry / time.Second)
 	}
 }
 
@@ -186,6 +187,11 @@ func WithXX() SetOption {
 func WithPX(px int64) SetOption {
 	return func(o *setOptions) {
 		o.px = px
+	}
+}
+func WithEXRand(expiry time.Duration, randN int) SetOption {
+	return func(o *setOptions) {
+		o.ex = int64(expiry/time.Second) + int64(rand.Intn(randN))
 	}
 }
 
