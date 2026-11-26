@@ -106,13 +106,13 @@ func TestRedigo_Del(t *testing.T) {
 	var ok bool
 	var v string
 	ok, err = redigo.Get(redigoDelKey, &v)
-	if err == nil {
-		t.Fatal("Expected error when getting deleted key, but got nil")
+	if err != nil {
+		t.Fatal("got error when getting deleted key")
 	}
 	if !ok {
-		t.Logf("DEL key [%s] not found", redigoDelKey)
+		t.Logf("DEL key [%v] successful", redigoDelKey)
 	} else {
-		t.Logf("DEL key [%v] successful, get returned error: %v", redigoDelKey, err)
+		t.Fatalf("DEL key [%s] found, not expected", redigoDelKey)
 	}
 }
 
