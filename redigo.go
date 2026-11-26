@@ -2,8 +2,10 @@ package redigo
 
 import (
 	"encoding/json"
-	"github.com/gomodule/redigo/redis"
+	"errors"
 	"time"
+
+	"github.com/gomodule/redigo/redis"
 )
 
 const (
@@ -88,21 +90,24 @@ func (r *Redigo) Do(cmd string, args ...any) (any, error) {
 	return conn.Do(cmd, args...)
 }
 
-func (r *Redigo) Get(key string, v any) error {
+func (r *Redigo) Get(key string, v any) (ok bool, err error) {
 	conn, err := r.getConn()
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer conn.Close()
 
 	reply, err := conn.Do("GET", key)
 	if err != nil {
-		return err
+		if errors.Is(err, redis.ErrNil) {
+			return false, nil
+		}
+		return false, err
 	}
 	if reply == nil {
-		return redis.ErrNil
+		return false, nil
 	}
-	return r.scanReply(reply, v)
+	return true, r.scanReply(reply, v)
 }
 
 func (r *Redigo) Set(key string, v any, opts ...SetOption) error {

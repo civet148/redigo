@@ -1,10 +1,9 @@
 package redigo
 
 import (
-	"errors"
-	"github.com/gomodule/redigo/redis"
-	"github.com/stretchr/testify/assert"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 const (
@@ -43,13 +42,12 @@ func TestRedigo_Set(t *testing.T) {
 	}
 	redigo := NewRedigo(opts...)
 	var id string
-	err := redigo.Get(redigoNotFoundKey, &id)
+	ok, err := redigo.Get(redigoNotFoundKey, &id)
 	if err != nil {
-		if errors.Is(err, redis.ErrNil) {
-			t.Logf("key [%s] not found", redigoNotFoundKey)
-		} else {
-			t.Fatal(err)
-		}
+		t.Fatal(err)
+	}
+	if !ok {
+		t.Logf("key [%s] not found", redigoNotFoundKey)
 	}
 
 	err = redigo.Set(redigoSetStringKey, &users, WithEX(expireSeconds), WithNX())
@@ -70,9 +68,12 @@ func TestRedigo_Set(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err = redigo.Get(redigoSetIntKey, &id)
+	ok, err = redigo.Get(redigoSetIntKey, &id)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !ok {
+		t.Fatal("key not found")
 	}
 	t.Logf("GET key [%v] value [%+v]", redigoSetIntKey, id)
 }
@@ -101,12 +102,17 @@ func TestRedigo_Del(t *testing.T) {
 	t.Logf("delete return %v", ret)
 
 	// Verify the key is deleted by trying to get it
+	var ok bool
 	var v string
-	err = redigo.Get(redigoDelKey, &v)
+	ok, err = redigo.Get(redigoDelKey, &v)
 	if err == nil {
 		t.Fatal("Expected error when getting deleted key, but got nil")
 	}
-	t.Logf("DEL key [%v] successful, get returned error: %v", redigoDelKey, err)
+	if !ok {
+		t.Logf("DEL key [%s] not found", redigoDelKey)
+	} else {
+		t.Logf("DEL key [%v] successful, get returned error: %v", redigoDelKey, err)
+	}
 }
 
 func TestRedigo_List(t *testing.T) {
