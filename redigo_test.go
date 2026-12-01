@@ -41,9 +41,9 @@ func TestRedigo_Set(t *testing.T) {
 			Name: "liantong",
 		},
 	}
-	redigo := NewRedigo(opts...)
+	rediscli := NewRedigo(opts...)
 	var id string
-	ok, err := redigo.Get(redigoNotFoundKey, &id)
+	ok, err := rediscli.Get(redigoNotFoundKey, &id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,25 +51,35 @@ func TestRedigo_Set(t *testing.T) {
 		t.Logf("key [%s] not found", redigoNotFoundKey)
 	}
 
-	err = redigo.Set(redigoSetStringKey, &users, WithEX(expireSeconds), WithNX())
+	err = rediscli.Set(redigoSetStringKey, &users, WithEX(expireSeconds), WithNX())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("Set key [%s] ok", redigoSetStringKey)
 
+	var users2 []User
+	ok, err = rediscli.Get(redigoSetStringKey, &users2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ok {
+		t.Fatal("key not found")
+	}
+	t.Logf("GET key [%v] value %+v", redigoSetStringKey, users2)
+
 	var ttl int64
-	ttl, err = redigo.TTL(redigoSetStringKey)
+	ttl, err = rediscli.TTL(redigoSetStringKey)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("TTL key [%s] return [%v]", redigoSetStringKey, ttl)
 
-	err = redigo.Set(redigoSetIntKey, uint64(592609353484206164), WithEX(expireSeconds))
+	err = rediscli.Set(redigoSetIntKey, uint64(592609353484206164), WithEX(expireSeconds))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	ok, err = redigo.Get(redigoSetIntKey, &id)
+	ok, err = rediscli.Get(redigoSetIntKey, &id)
 	if err != nil {
 		t.Fatal(err)
 	}

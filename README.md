@@ -48,9 +48,9 @@ func TestRedigo_Set(t *testing.T) {
 			Name: "liantong",
 		},
 	}
-	redigo := NewRedigo(opts...)
+	rediscli := NewRedigo(opts...)
 	var id string
-	ok, err := redigo.Get(redigoNotFoundKey, &id)
+	ok, err := rediscli.Get(redigoNotFoundKey, &id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,25 +58,35 @@ func TestRedigo_Set(t *testing.T) {
 		t.Logf("key [%s] not found", redigoNotFoundKey)
 	}
 
-	err = redigo.Set(redigoSetStringKey, &users, WithEX(expireSeconds), WithNX())
+	err = rediscli.Set(redigoSetStringKey, &users, WithEX(expireSeconds), WithNX())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("Set key [%s] ok", redigoSetStringKey)
 
+	var users2 []User
+	ok, err = rediscli.Get(redigoSetStringKey, &users2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ok {
+		t.Fatal("key not found")
+	}
+	t.Logf("GET key [%v] value %+v", redigoSetStringKey, users2)
+
 	var ttl int64
-	ttl, err = redigo.TTL(redigoSetStringKey)
+	ttl, err = rediscli.TTL(redigoSetStringKey)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("TTL key [%s] return [%v]", redigoSetStringKey, ttl)
 
-	err = redigo.Set(redigoSetIntKey, uint64(592609353484206164), WithEX(expireSeconds))
+	err = rediscli.Set(redigoSetIntKey, uint64(592609353484206164), WithEX(expireSeconds))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	ok, err = redigo.Get(redigoSetIntKey, &id)
+	ok, err = rediscli.Get(redigoSetIntKey, &id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,29 +161,5 @@ func TestRedigo_List(t *testing.T) {
 	t.Logf("list pop %+v", list)
 }
 
-func TestUnwind(t *testing.T) {
-	// 测试普通值
-	assert.Equal(t, []any{42}, unwind(42))
-	assert.Equal(t, []any{"hello"}, unwind("hello"))
-	assert.Equal(t, []any{3.14}, unwind(3.14))
-
-	// 测试nil
-	assert.Equal(t, []any{}, unwind(nil))
-
-	// 测试切片
-	assert.Equal(t, []any{1, 2, 3}, unwind([]int{1, 2, 3}))
-	assert.Equal(t, []any{"a", "b", "c"}, unwind([]string{"a", "b", "c"}))
-
-	// 测试空切片
-	assert.Equal(t, []any{}, unwind([]int{}))
-	assert.Equal(t, []any{}, unwind([]string{}))
-
-	// 测试数组
-	assert.Equal(t, []any{1, 2, 3}, unwind([3]int{1, 2, 3}))
-
-	// 测试混合类型切片
-	mixed := []any{1, "hello", 3.14, true}
-	assert.Equal(t, mixed, unwind(mixed))
-}
 
 ```
