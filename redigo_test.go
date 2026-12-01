@@ -63,7 +63,7 @@ func TestRedigo_Set(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !ok {
-		t.Fatal("key not found")
+		t.Fatalf("key [%s] not found", redigoSetStringKey)
 	}
 	t.Logf("GET key [%v] value %+v", redigoSetStringKey, users2)
 
@@ -84,7 +84,7 @@ func TestRedigo_Set(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !ok {
-		t.Fatal("key not found")
+		t.Fatalf("key [%s] not found", redigoSetIntKey)
 	}
 	t.Logf("GET key [%v] value [%+v]", redigoSetIntKey, id)
 }
