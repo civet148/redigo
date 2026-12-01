@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gomodule/redigo/redis"
+	"github.com/mna/redisc"
 )
 
 const (
@@ -13,7 +14,7 @@ const (
 )
 
 type Redigo struct {
-	pool    *redis.Pool
+	cluster *redisc.Cluster
 	options *redigoOptions
 }
 
@@ -25,46 +26,49 @@ func NewRedigo(opts ...Option) *Redigo {
 	if err := checkParams(options); err != nil {
 		panic(err.Error())
 	}
-	pool := &redis.Pool{
-		MaxActive:       options.maxActive,
-		MaxIdle:         options.maxIdle,
-		IdleTimeout:     options.idleTimeout,
-		Wait:            options.Wait,
-		MaxConnLifetime: options.MaxConnLifetime,
-		Dial: func() (redis.Conn, error) {
-			dialOptions := []redis.DialOption{
-				redis.DialDatabase(options.db),
-			}
-			if options.password != "" {
-				dialOptions = append(dialOptions, redis.DialPassword(options.password))
-			}
-			if options.connTimeout != nil {
-				dialOptions = append(dialOptions, redis.DialConnectTimeout(*options.connTimeout))
-			}
-			if options.clientName != "" {
-				dialOptions = append(dialOptions, redis.DialClientName(options.clientName))
-			}
-			if options.useTLS {
-				dialOptions = append(dialOptions, redis.DialUseTLS(options.useTLS))
-			}
-			if options.skipVerify {
-				dialOptions = append(dialOptions, redis.DialTLSSkipVerify(options.skipVerify))
-			}
-			if options.tlsConfig != nil {
-				dialOptions = append(dialOptions, redis.DialTLSConfig(options.tlsConfig))
-			}
-			return redis.Dial("tcp", options.address, dialOptions...)
-		},
-		TestOnBorrow: func(c redis.Conn, t time.Time) error {
-			if time.Since(t) < time.Minute {
-				return nil
-			}
-			_, err := c.Do("PING")
-			return err
+	dialOptions := []redis.DialOption{
+		redis.DialDatabase(options.db),
+	}
+	if options.password != "" {
+		dialOptions = append(dialOptions, redis.DialPassword(options.password))
+	}
+	if options.connTimeout != nil {
+		dialOptions = append(dialOptions, redis.DialConnectTimeout(*options.connTimeout))
+	}
+	if options.clientName != "" {
+		dialOptions = append(dialOptions, redis.DialClientName(options.clientName))
+	}
+	if options.useTLS {
+		dialOptions = append(dialOptions, redis.DialUseTLS(options.useTLS))
+	}
+	if options.skipVerify {
+		dialOptions = append(dialOptions, redis.DialTLSSkipVerify(options.skipVerify))
+	}
+	if options.tlsConfig != nil {
+		dialOptions = append(dialOptions, redis.DialTLSConfig(options.tlsConfig))
+	}
+	cluster := &redisc.Cluster{
+		StartupNodes: options.GetAddresses(),
+		DialOptions:  dialOptions,
+		CreatePool: func(address string, dialOptions ...redis.DialOption) (*redis.Pool, error) {
+			return &redis.Pool{
+				MaxIdle:         options.maxIdle,
+				MaxActive:       options.maxActive,
+				IdleTimeout:     options.idleTimeout,
+				Wait:            options.Wait,
+				MaxConnLifetime: options.MaxConnLifetime,
+				Dial: func() (redis.Conn, error) {
+					return redis.Dial("tcp", address, dialOptions...)
+				},
+				TestOnBorrow: func(c redis.Conn, t time.Time) error {
+					_, err := c.Do("PING")
+					return err
+				},
+			}, nil
 		},
 	}
 	return &Redigo{
-		pool:    pool,
+		cluster: cluster,
 		options: options,
 	}
 }
@@ -75,14 +79,14 @@ func newDefaultOptions() *redigoOptions {
 		password:    defaultPassword,
 		db:          defaultDB,
 		maxIdle:     5,
-		maxActive:   150,
+		maxActive:   10,
 		idleTimeout: defaultIdleTimeout,
 		Wait:        true,
 	}
 }
 
 func (r *Redigo) Do(cmd string, args ...any) (any, error) {
-	conn := r.pool.Get()
+	conn := r.cluster.Get()
 	if err := conn.Err(); err != nil {
 		return nil, err
 	}

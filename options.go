@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"fmt"
 	"math/rand"
+	"strings"
 	"time"
 )
 
@@ -55,9 +56,26 @@ type redigoOptions struct {
 	tlsConfig  *tls.Config
 }
 
+func (r redigoOptions) GetAddresses() (addresses []string) {
+	var address = r.address
+	var ads []string
+	if strings.Contains(address, ",") {
+		ads = strings.Split(address, ",")
+	} else if strings.ContainsAny(address, ";") {
+		ads = strings.Split(address, ";")
+	}
+	for _, ad := range ads {
+		addresses = append(addresses, strings.TrimSpace(ad))
+	}
+	if len(addresses) != 0 {
+		return addresses
+	}
+	return []string{address}
+}
+
 func WithAddress(address string) Option {
 	return func(o *redigoOptions) {
-		o.address = address
+		o.address = strings.TrimSpace(address)
 	}
 }
 

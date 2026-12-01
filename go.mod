@@ -4,6 +4,7 @@ go 1.22
 
 require (
 	github.com/gomodule/redigo v1.9.2
+	github.com/mna/redisc v1.4.0
 	github.com/stretchr/testify v1.8.4
 )
 

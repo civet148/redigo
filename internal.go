@@ -4,8 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/gomodule/redigo/redis"
 	"reflect"
+
+	"github.com/gomodule/redigo/redis"
 )
 
 func isBasicType(v interface{}) bool {
@@ -40,7 +41,7 @@ func checkOK(reply any, err error) error {
 }
 
 func (r *Redigo) getConn() (redis.Conn, error) {
-	conn := r.pool.Get()
+	conn := r.cluster.Get()
 	if err := conn.Err(); err != nil {
 		return nil, err
 	}
