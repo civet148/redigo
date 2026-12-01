@@ -91,22 +91,22 @@ func TestRedigo_Set(t *testing.T) {
 
 func TestRedigo_Del(t *testing.T) {
 	// First, set a key to ensure it exists
-	redigo := NewRedigo(opts...)
+	rediscli := NewRedigo(opts...)
 	testValue := "test_value_for_deletion"
-	err := redigo.Set(redigoDelKey, testValue, WithEX(expireSeconds))
+	err := rediscli.Set(redigoDelKey, testValue, WithEX(expireSeconds))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	var ttl int64
-	ttl, err = redigo.TTL(redigoDelKey)
+	ttl, err = rediscli.TTL(redigoDelKey)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("key %s TTL %v", redigoDelKey, ttl)
 	// Now delete the key
 	var ret int64
-	ret, err = redigo.Del(redigoDelKey)
+	ret, err = rediscli.Del(redigoDelKey)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestRedigo_Del(t *testing.T) {
 	// Verify the key is deleted by trying to get it
 	var ok bool
 	var v string
-	ok, err = redigo.Get(redigoDelKey, &v)
+	ok, err = rediscli.Get(redigoDelKey, &v)
 	if err != nil {
 		t.Fatal("got error when getting deleted key")
 	}
@@ -128,26 +128,26 @@ func TestRedigo_Del(t *testing.T) {
 
 func TestRedigo_List(t *testing.T) {
 	var err error
-	redigo := NewRedigo(opts...)
-	_, err = redigo.ListPush(redigoListKey, []string{"1", "3", "5", "7"}, WithUnwind())
+	rediscli := NewRedigo(opts...)
+	_, err = rediscli.ListPush(redigoListKey, []string{"1", "3", "5", "7"}, WithUnwind())
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	var list []string
-	err = redigo.ListRange(redigoListKey, 0, -1, &list)
+	err = rediscli.ListRange(redigoListKey, 0, -1, &list)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var n int64
-	n, err = redigo.ListLen(redigoListKey)
+	n, err = rediscli.ListLen(redigoListKey)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("list count %v range %+v", n, list)
 
 	list = []string{}
-	err = redigo.ListPop(redigoListKey, 1, &list, WithRright())
+	err = rediscli.ListPop(redigoListKey, 1, &list, WithRright())
 	if err != nil {
 		t.Fatal(err)
 	}
