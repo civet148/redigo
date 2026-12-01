@@ -13,11 +13,11 @@ const (
 	redisPassword = "123456"
 )
 const (
-	redigoNotFoundKey  = "redigoNotFoundKey"
-	redigoSetStringKey = "redigoSetStringKey"
-	redigoSetIntKey    = "redigoSetIntKey"
-	redigoDelKey       = "redigoDelTestKey"
-	redigoListKey      = "redigoListKey"
+	redigoNotFoundKey = "redigoNotFoundKey"
+	redigoSetJsonKey  = "redigoSetJsonKey"
+	redigoSetIntKey   = "redigoSetIntKey"
+	redigoDelKey      = "redigoDelTestKey"
+	redigoListKey     = "redigoListKey"
 )
 
 type User struct {
@@ -51,28 +51,28 @@ func TestRedigo_Set(t *testing.T) {
 		t.Logf("key [%s] not found", redigoNotFoundKey)
 	}
 
-	err = rediscli.Set(redigoSetStringKey, &users, WithEX(expireSeconds), WithNX())
+	err = rediscli.Set(redigoSetJsonKey, &users, WithEX(expireSeconds), WithNX())
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("Set key [%s] ok", redigoSetStringKey)
+	t.Logf("Set key [%s] ok", redigoSetJsonKey)
 
 	var users2 []User
-	ok, err = rediscli.Get(redigoSetStringKey, &users2)
+	ok, err = rediscli.Get(redigoSetJsonKey, &users2)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !ok {
-		t.Fatalf("key [%s] not found", redigoSetStringKey)
+		t.Fatalf("key [%s] not found", redigoSetJsonKey)
 	}
-	t.Logf("GET key [%v] value %+v", redigoSetStringKey, users2)
+	t.Logf("GET key [%v] value %+v", redigoSetJsonKey, users2)
 
 	var ttl int64
-	ttl, err = rediscli.TTL(redigoSetStringKey)
+	ttl, err = rediscli.TTL(redigoSetJsonKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("TTL key [%s] return [%v]", redigoSetStringKey, ttl)
+	t.Logf("TTL key [%s] return [%v]", redigoSetJsonKey, ttl)
 
 	err = rediscli.Set(redigoSetIntKey, uint64(592609353484206164), WithEX(expireSeconds))
 	if err != nil {
