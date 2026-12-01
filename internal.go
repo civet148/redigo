@@ -40,9 +40,19 @@ func checkOK(reply any, err error) error {
 	return nil
 }
 
-func (r *Client) getConn() (redis.Conn, error) {
-	conn := r.cluster.Get()
-	if err := conn.Err(); err != nil {
+func (r *Client) getConn() (conn redis.Conn, err error) {
+	if r.IsSentinel() {
+		if r.sentinelPool == nil {
+			return nil, errors.New("sentinel pool is nil")
+		}
+		conn = r.sentinelPool.Get()
+	} else {
+		if r.cluster == nil {
+			return nil, errors.New("cluster pool is nil")
+		}
+		conn = r.cluster.Get()
+	}
+	if err = conn.Err(); err != nil {
 		return nil, err
 	}
 	return conn, nil

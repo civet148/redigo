@@ -59,7 +59,22 @@ type redigoOptions struct {
 }
 
 type SentinelConfig struct {
-	MasterName string
+	MasterName       string
+	SentinelPassword string
+}
+
+func (r redigoOptions) IsSentinel() bool {
+	if r.sentinel == nil {
+		return false
+	}
+	return true
+}
+
+func (r redigoOptions) GetSentinelPassword() string {
+	if r.sentinel == nil {
+		return ""
+	}
+	return r.sentinel.SentinelPassword
 }
 
 func (r redigoOptions) GetSentinelMasterName() string {

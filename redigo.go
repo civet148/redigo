@@ -16,8 +16,9 @@ const (
 )
 
 type Client struct {
-	cluster *redisc.Cluster
-	options *redigoOptions
+	cluster      *redisc.Cluster // 集群模式连接池
+	sentinelPool *redis.Pool     // 哨兵模式连接池
+	options      *redigoOptions  // 配置选项
 }
 
 func NewClient(opts ...Option) *Client {
@@ -49,8 +50,10 @@ func NewClient(opts ...Option) *Client {
 	if options.tlsConfig != nil {
 		dialOptions = append(dialOptions, redis.DialTLSConfig(options.tlsConfig))
 	}
+	var pool *redis.Pool
+	var cluster *redisc.Cluster
 	var senti *sentinel.Sentinel
-	if options.sentinel != nil { // 启用哨兵模式
+	if options.IsSentinel() { // 启用哨兵模式
 		masterName := options.GetSentinelMasterName()
 		if masterName == "" {
 			panic("redis sentinel master name cannot be empty")
@@ -66,9 +69,9 @@ func NewClient(opts ...Option) *Client {
 				if err != nil {
 					return nil, err
 				}
-				//如果你的哨兵设置了密码，需要在这里进行认证
-				if options.password != "" {
-					if _, err = c.Do("AUTH", options.password); err != nil {
+				//如果哨兵设置了密码，需要在这里进行认证
+				if options.GetSentinelPassword() != "" {
+					if _, err = c.Do("AUTH", options.GetSentinelPassword()); err != nil {
 						c.Close()
 						return nil, err
 					}
@@ -77,38 +80,55 @@ func NewClient(opts ...Option) *Client {
 			},
 			Pool: nil,
 		}
-	}
-	cluster := &redisc.Cluster{
-		StartupNodes: options.GetAddresses(),
-		DialOptions:  dialOptions,
-		CreatePool: func(address string, dialOptions ...redis.DialOption) (*redis.Pool, error) {
-			var err error
-			if options.sentinel != nil { // 启用哨兵模式
-				// 获取哨兵主节点地址作为redis连接地址
-				address, err = senti.MasterAddr()
+		pool = &redis.Pool{
+			Dial: func() (redis.Conn, error) {
+				addr, err := senti.MasterAddr()
 				if err != nil {
-					return nil, fmt.Errorf("sentinel get master address error: %s", err)
+					return nil, err
 				}
-			}
-			return &redis.Pool{
-				MaxIdle:         options.maxIdle,
-				MaxActive:       options.maxActive,
-				IdleTimeout:     options.idleTimeout,
-				Wait:            options.Wait,
-				MaxConnLifetime: options.MaxConnLifetime,
-				Dial: func() (redis.Conn, error) {
-					return redis.Dial("tcp", address, dialOptions...)
-				},
-				TestOnBorrow: func(c redis.Conn, t time.Time) error {
-					_, err = c.Do("PING")
-					return err
-				},
-			}, nil
-		},
+				c, err := redis.Dial("tcp", addr, dialOptions...)
+				if err != nil {
+					return nil, err
+				}
+				if !sentinel.TestRole(c, "master") {
+					c.Close()
+					return nil, fmt.Errorf("not master")
+				}
+				return c, nil
+			},
+			TestOnBorrow: func(c redis.Conn, t time.Time) error {
+				if !sentinel.TestRole(c, "master") {
+					return fmt.Errorf("not master on borrow")
+				}
+				return nil
+			},
+		}
+	} else {
+		cluster = &redisc.Cluster{
+			StartupNodes: options.GetAddresses(),
+			DialOptions:  dialOptions,
+			CreatePool: func(address string, dialOptions ...redis.DialOption) (*redis.Pool, error) {
+				return &redis.Pool{
+					MaxIdle:         options.maxIdle,
+					MaxActive:       options.maxActive,
+					IdleTimeout:     options.idleTimeout,
+					Wait:            options.Wait,
+					MaxConnLifetime: options.MaxConnLifetime,
+					Dial: func() (redis.Conn, error) {
+						return redis.Dial("tcp", address, dialOptions...)
+					},
+					TestOnBorrow: func(c redis.Conn, t time.Time) error {
+						_, err := c.Do("PING")
+						return err
+					},
+				}, nil
+			},
+		}
 	}
 	return &Client{
-		cluster: cluster,
-		options: options,
+		cluster:      cluster,
+		sentinelPool: pool,
+		options:      options,
 	}
 }
 
@@ -124,9 +144,13 @@ func newDefaultOptions() *redigoOptions {
 	}
 }
 
+func (r *Client) IsSentinel() bool {
+	return r.options.IsSentinel()
+}
+
 func (r *Client) Do(cmd string, args ...any) (any, error) {
-	conn := r.cluster.Get()
-	if err := conn.Err(); err != nil {
+	conn, err := r.getConn()
+	if err != nil {
 		return nil, err
 	}
 	defer conn.Close()
