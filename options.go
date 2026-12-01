@@ -54,8 +54,20 @@ type redigoOptions struct {
 	useTLS     bool
 	skipVerify bool
 	tlsConfig  *tls.Config
+
+	sentinel *SentinelConfig // 是否启用哨兵模式
 }
 
+type SentinelConfig struct {
+	MasterName string
+}
+
+func (r redigoOptions) GetSentinelMasterName() string {
+	if r.sentinel == nil {
+		return ""
+	}
+	return r.sentinel.MasterName
+}
 func (r redigoOptions) GetAddresses() (addresses []string) {
 	var address = r.address
 	var ads []string
@@ -71,6 +83,12 @@ func (r redigoOptions) GetAddresses() (addresses []string) {
 		return addresses
 	}
 	return []string{address}
+}
+
+func WithSentinel(sentinel *SentinelConfig) Option {
+	return func(o *redigoOptions) {
+		o.sentinel = sentinel
+	}
 }
 
 func WithAddress(address string) Option {

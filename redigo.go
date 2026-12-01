@@ -3,8 +3,10 @@ package redigo
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
+	"github.com/FZambia/sentinel"
 	"github.com/gomodule/redigo/redis"
 	"github.com/mna/redisc"
 )
@@ -47,10 +49,47 @@ func NewClient(opts ...Option) *Client {
 	if options.tlsConfig != nil {
 		dialOptions = append(dialOptions, redis.DialTLSConfig(options.tlsConfig))
 	}
+	var senti *sentinel.Sentinel
+	if options.sentinel != nil { // 启用哨兵模式
+		masterName := options.GetSentinelMasterName()
+		if masterName == "" {
+			panic("redis sentinel master name cannot be empty")
+		}
+		senti = &sentinel.Sentinel{
+			Addrs:      options.GetAddresses(),
+			MasterName: options.GetSentinelMasterName(),
+			Dial: func(addr string) (redis.Conn, error) {
+				// 连接哨兵时，推荐设置一个较短的超时时间（如几百毫秒），
+				// 这是 Redis 官方对客户端连接哨兵的建议。
+				timeout := 500 * time.Millisecond
+				c, err := redis.DialTimeout("tcp", addr, timeout, timeout, timeout)
+				if err != nil {
+					return nil, err
+				}
+				//如果你的哨兵设置了密码，需要在这里进行认证
+				if options.password != "" {
+					if _, err = c.Do("AUTH", options.password); err != nil {
+						c.Close()
+						return nil, err
+					}
+				}
+				return c, nil
+			},
+			Pool: nil,
+		}
+	}
 	cluster := &redisc.Cluster{
 		StartupNodes: options.GetAddresses(),
 		DialOptions:  dialOptions,
 		CreatePool: func(address string, dialOptions ...redis.DialOption) (*redis.Pool, error) {
+			var err error
+			if options.sentinel != nil { // 启用哨兵模式
+				// 获取哨兵主节点地址作为redis连接地址
+				address, err = senti.MasterAddr()
+				if err != nil {
+					return nil, fmt.Errorf("sentinel get master address error: %s", err)
+				}
+			}
 			return &redis.Pool{
 				MaxIdle:         options.maxIdle,
 				MaxActive:       options.maxActive,
@@ -61,7 +100,7 @@ func NewClient(opts ...Option) *Client {
 					return redis.Dial("tcp", address, dialOptions...)
 				},
 				TestOnBorrow: func(c redis.Conn, t time.Time) error {
-					_, err := c.Do("PING")
+					_, err = c.Do("PING")
 					return err
 				},
 			}, nil
