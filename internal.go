@@ -40,7 +40,7 @@ func checkOK(reply any, err error) error {
 	return nil
 }
 
-func (r *Redigo) getConn() (redis.Conn, error) {
+func (r *Client) getConn() (redis.Conn, error) {
 	conn := r.cluster.Get()
 	if err := conn.Err(); err != nil {
 		return nil, err
@@ -48,7 +48,7 @@ func (r *Redigo) getConn() (redis.Conn, error) {
 	return conn, nil
 }
 
-func (r *Redigo) scanReply(reply any, v any) error {
+func (r *Client) scanReply(reply any, v any) error {
 	if reply == nil {
 		return redis.ErrNil
 	}

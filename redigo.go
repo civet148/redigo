@@ -13,12 +13,12 @@ const (
 	RedisOK = "OK"
 )
 
-type Redigo struct {
+type Client struct {
 	cluster *redisc.Cluster
 	options *redigoOptions
 }
 
-func NewClient(opts ...Option) *Redigo {
+func NewClient(opts ...Option) *Client {
 	options := newDefaultOptions()
 	for _, opt := range opts {
 		opt(options)
@@ -67,7 +67,7 @@ func NewClient(opts ...Option) *Redigo {
 			}, nil
 		},
 	}
-	return &Redigo{
+	return &Client{
 		cluster: cluster,
 		options: options,
 	}
@@ -85,7 +85,7 @@ func newDefaultOptions() *redigoOptions {
 	}
 }
 
-func (r *Redigo) Do(cmd string, args ...any) (any, error) {
+func (r *Client) Do(cmd string, args ...any) (any, error) {
 	conn := r.cluster.Get()
 	if err := conn.Err(); err != nil {
 		return nil, err
@@ -94,7 +94,7 @@ func (r *Redigo) Do(cmd string, args ...any) (any, error) {
 	return conn.Do(cmd, args...)
 }
 
-func (r *Redigo) Get(key string, v any) (ok bool, err error) {
+func (r *Client) Get(key string, v any) (ok bool, err error) {
 	conn, err := r.getConn()
 	if err != nil {
 		return false, err
@@ -114,7 +114,7 @@ func (r *Redigo) Get(key string, v any) (ok bool, err error) {
 	return true, r.scanReply(reply, v)
 }
 
-func (r *Redigo) Set(key string, v any, opts ...SetOption) error {
+func (r *Client) Set(key string, v any, opts ...SetOption) error {
 	options := parseSetOptions(opts...)
 
 	conn, err := r.getConn()
@@ -170,7 +170,7 @@ func (r *Redigo) Set(key string, v any, opts ...SetOption) error {
 	return nil
 }
 
-func (r *Redigo) Del(key string) (int64, error) {
+func (r *Client) Del(key string) (int64, error) {
 	conn, err := r.getConn()
 	if err != nil {
 		return 0, err
@@ -189,7 +189,7 @@ func (r *Redigo) Del(key string) (int64, error) {
 	return ret, nil
 }
 
-func (r *Redigo) Exists(key string) (bool, error) {
+func (r *Client) Exists(key string) (bool, error) {
 	conn, err := r.getConn()
 	if err != nil {
 		return false, err
@@ -208,7 +208,7 @@ func (r *Redigo) Exists(key string) (bool, error) {
 	return true, nil
 }
 
-func (r *Redigo) TTL(key string) (int64, error) {
+func (r *Client) TTL(key string) (int64, error) {
 	conn, err := r.getConn()
 	if err != nil {
 		return 0, err
@@ -227,7 +227,7 @@ func (r *Redigo) TTL(key string) (int64, error) {
 	return ttl, nil
 }
 
-func (r *Redigo) Expire(key string, expiration time.Duration) error {
+func (r *Client) Expire(key string, expiration time.Duration) error {
 	conn, err := r.getConn()
 	if err != nil {
 		return err
@@ -247,7 +247,7 @@ func (r *Redigo) Expire(key string, expiration time.Duration) error {
 }
 
 // Incr increment the value of a key by 1 if v is nil, otherwise v must be an integer or float number
-func (r *Redigo) Incr(key string, v any) (reply any, err error) {
+func (r *Client) Incr(key string, v any) (reply any, err error) {
 	conn, err := r.getConn()
 	if err != nil {
 		return 0, err
@@ -273,7 +273,7 @@ func (r *Redigo) Incr(key string, v any) (reply any, err error) {
 	return conn.Do(incr, args...)
 }
 
-func (r *Redigo) Decr(key string, v ...int64) (reply any, err error) {
+func (r *Client) Decr(key string, v ...int64) (reply any, err error) {
 	conn, err := r.getConn()
 	if err != nil {
 		return 0, err
@@ -286,7 +286,7 @@ func (r *Redigo) Decr(key string, v ...int64) (reply any, err error) {
 	return conn.Do("DECRBY", key, delta)
 }
 
-func (r *Redigo) ListPush(key string, v any, opts ...ListOption) (ret int64, err error) {
+func (r *Client) ListPush(key string, v any, opts ...ListOption) (ret int64, err error) {
 	options := parseListOptions(opts...)
 	conn, err := r.getConn()
 	if err != nil {
@@ -329,7 +329,7 @@ func (r *Redigo) ListPush(key string, v any, opts ...ListOption) (ret int64, err
 }
 
 // 阻塞模式(BRPOP/BLPOP) n表示超时时间(s), 否则n表示取值个数
-func (r *Redigo) ListPop(key string, n int, v any, opts ...ListOption) (err error) {
+func (r *Client) ListPop(key string, n int, v any, opts ...ListOption) (err error) {
 	options := parseListOptions(opts...)
 	conn, err := r.getConn()
 	if err != nil {
@@ -367,7 +367,7 @@ func (r *Redigo) ListPop(key string, n int, v any, opts ...ListOption) (err erro
 	return nil
 }
 
-func (r *Redigo) ListLen(key string) (n int64, err error) {
+func (r *Client) ListLen(key string) (n int64, err error) {
 	conn, err := r.getConn()
 	if err != nil {
 		return 0, err
@@ -384,7 +384,7 @@ func (r *Redigo) ListLen(key string) (n int64, err error) {
 	return n, nil
 }
 
-func (r *Redigo) ListRange(key string, start, stop int64, v any) (err error) {
+func (r *Client) ListRange(key string, start, stop int64, v any) (err error) {
 	conn, err := r.getConn()
 	if err != nil {
 		return err

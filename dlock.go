@@ -12,7 +12,7 @@ type Lock struct {
 	key      string
 	value    string
 	expiry   int64
-	redigo   *Redigo
+	redigo   *Client
 	acquired bool
 }
 
@@ -28,7 +28,7 @@ func randomValue() (string, error) {
 
 // BlockLock acquires a distributed lock in blocking mode
 // It returns an unlock function and an error if failed to acquire lock
-func (r *Redigo) BlockLock(key string, expiry time.Duration) (func() error, error) {
+func (r *Client) BlockLock(key string, expiry time.Duration) (func() error, error) {
 	value, err := randomValue()
 	if err != nil {
 		return nil, err
@@ -57,7 +57,7 @@ func (r *Redigo) BlockLock(key string, expiry time.Duration) (func() error, erro
 
 // TryLock tries to acquire a distributed lock with a timeout
 // It returns an unlock function and an error if failed to acquire lock within timeout
-func (r *Redigo) TryLock(key string, expiry time.Duration, timeout time.Duration) (func() error, error) {
+func (r *Client) TryLock(key string, expiry time.Duration, timeout time.Duration) (func() error, error) {
 	value, err := randomValue()
 	if err != nil {
 		return nil, err
@@ -93,7 +93,7 @@ func (r *Redigo) TryLock(key string, expiry time.Duration, timeout time.Duration
 }
 
 // tryLock attempts to acquire the lock once
-func (r *Redigo) tryLock(key, value string, expiry time.Duration) (bool, error) {
+func (r *Client) tryLock(key, value string, expiry time.Duration) (bool, error) {
 	conn, err := r.getConn()
 	if err != nil {
 		return false, err
