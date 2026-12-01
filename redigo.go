@@ -18,7 +18,7 @@ type Redigo struct {
 	options *redigoOptions
 }
 
-func NewRedigo(opts ...Option) *Redigo {
+func NewClient(opts ...Option) *Redigo {
 	options := newDefaultOptions()
 	for _, opt := range opts {
 		opt(options)

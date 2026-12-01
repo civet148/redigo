@@ -48,7 +48,7 @@ func TestRedigo_Set(t *testing.T) {
 			Name: "liantong",
 		},
 	}
-	rediscli := NewRedigo(opts...)
+	rediscli := NewClient(opts...)
 	var id string
 	ok, err := rediscli.Get(redigoNotFoundKey, &id)
 	if err != nil {
@@ -98,7 +98,7 @@ func TestRedigo_Set(t *testing.T) {
 
 func TestRedigo_Del(t *testing.T) {
 	// First, set a key to ensure it exists
-	rediscli := NewRedigo(opts...)
+	rediscli := NewClient(opts...)
 	testValue := "test_value_for_deletion"
 	err := rediscli.Set(redigoDelKey, testValue, WithEX(expireSeconds))
 	if err != nil {
@@ -135,7 +135,7 @@ func TestRedigo_Del(t *testing.T) {
 
 func TestRedigo_List(t *testing.T) {
 	var err error
-	rediscli := NewRedigo(opts...)
+	rediscli := NewClient(opts...)
 	_, err = rediscli.ListPush(redigoListKey, []string{"1", "3", "5", "7"}, WithUnwind())
 	if err != nil {
 		t.Fatal(err)

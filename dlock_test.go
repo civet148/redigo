@@ -10,10 +10,10 @@ const (
 )
 
 func TestRedigo_BlockLock(t *testing.T) {
-	redigo := NewRedigo(opts...)
+	rediscli := NewClient(opts...)
 
 	// Acquire lock
-	unlock, err := redigo.BlockLock(testLockKey, 10*time.Second)
+	unlock, err := rediscli.BlockLock(testLockKey, 10*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,10 +26,10 @@ func TestRedigo_BlockLock(t *testing.T) {
 }
 
 func TestRedigo_TryLock(t *testing.T) {
-	redigo := NewRedigo(opts...)
+	rediscli := NewClient(opts...)
 
 	// Acquire lock
-	unlock, err := redigo.TryLock(testLockKey, 10*time.Second, 5*time.Second)
+	unlock, err := rediscli.TryLock(testLockKey, 10*time.Second, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,17 +42,17 @@ func TestRedigo_TryLock(t *testing.T) {
 }
 
 func TestRedigo_TryLockTimeout(t *testing.T) {
-	redigo1 := NewRedigo(opts...)
-	redigo2 := NewRedigo(opts...)
+	rediscli1 := NewClient(opts...)
+	rediscli2 := NewClient(opts...)
 
 	// Acquire lock with first client
-	unlock1, err := redigo1.BlockLock(testLockKey, 10*time.Second)
+	unlock1, err := rediscli1.BlockLock(testLockKey, 10*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	// Try to acquire the same lock with second client - should timeout
-	_, err = redigo2.TryLock(testLockKey, 10*time.Second, 1*time.Second)
+	_, err = rediscli2.TryLock(testLockKey, 10*time.Second, 1*time.Second)
 	if err == nil {
 		t.Fatal("Expected timeout error, but got nil")
 	}
@@ -64,7 +64,7 @@ func TestRedigo_TryLockTimeout(t *testing.T) {
 	}
 
 	// Now try to acquire the lock again - should succeed
-	unlock2, err := redigo2.TryLock(testLockKey, 10*time.Second, 1*time.Second)
+	unlock2, err := rediscli2.TryLock(testLockKey, 10*time.Second, 1*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
