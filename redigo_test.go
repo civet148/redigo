@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	expireSeconds = 60 * time.Second
+	expireSeconds = 30 * time.Second
 	redisAddress  = "127.0.0.1:6379,127.0.0.1:6380"
 	redisPassword = "123456"
 )
@@ -48,12 +48,12 @@ func TestRedigo_Set(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !ok {
-		t.Logf("key [%s] not found", redigoNotFoundKey)
+		t.Logf("Get key [%s] not found", redigoNotFoundKey)
 	}
 
 	err = rediscli.Set(redigoSetJsonKey, &users, WithEX(expireSeconds), WithNX())
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("Set key [%s] error: %s", redigoSetJsonKey, err)
 	}
 	t.Logf("Set key [%s] ok", redigoSetJsonKey)
 
@@ -63,7 +63,7 @@ func TestRedigo_Set(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !ok {
-		t.Fatalf("key [%s] not found", redigoSetJsonKey)
+		t.Fatalf("Get key [%s] not found", redigoSetJsonKey)
 	}
 	t.Logf("GET key [%v] value %+v", redigoSetJsonKey, users2)
 
@@ -79,14 +79,15 @@ func TestRedigo_Set(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ok, err = rediscli.Get(redigoSetIntKey, &id)
+	var idstr string
+	ok, err = rediscli.Get(redigoSetIntKey, &idstr)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !ok {
-		t.Fatalf("key [%s] not found", redigoSetIntKey)
+		t.Fatalf("Get key [%s] not found", redigoSetIntKey)
 	}
-	t.Logf("GET key [%v] value [%+v]", redigoSetIntKey, id)
+	t.Logf("GET key [%v] value [%+v]", redigoSetIntKey, idstr)
 }
 
 func TestRedigo_Del(t *testing.T) {
