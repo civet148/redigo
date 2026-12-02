@@ -136,7 +136,7 @@ func TestRedigo_Del(t *testing.T) {
 func TestRedigo_List(t *testing.T) {
 	var err error
 	rediscli := NewClient(opts...)
-	_, err = rediscli.ListPush(redigoListKey, []string{"1", "3", "5", "7"}, WithUnwind())
+	_, err = rediscli.ListPush(redigoListKey, []string{"1", "3", "5", "7"})
 	if err != nil {
 		t.Fatal(err)
 	}
