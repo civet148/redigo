@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/FZambia/sentinel"
+	"github.com/FZambia/sentinel/v2"
 	"github.com/gomodule/redigo/redis"
 	"github.com/mna/redisc"
 )
@@ -90,14 +90,24 @@ func NewClient(opts ...Option) *Client {
 				if err != nil {
 					return nil, err
 				}
-				if !sentinel.TestRole(c, "master") {
+				var ok bool
+				ok, err = sentinel.TestRole(c, "master")
+				if err != nil || !ok {
 					c.Close()
+					if err != nil {
+						return nil, err
+					}
 					return nil, fmt.Errorf("not master")
 				}
 				return c, nil
 			},
 			TestOnBorrow: func(c redis.Conn, t time.Time) error {
-				if !sentinel.TestRole(c, "master") {
+				var ok bool
+				var err error
+				if ok, err = sentinel.TestRole(c, "master"); err != nil {
+					return fmt.Errorf("test role error: %s", err)
+				}
+				if !ok {
 					return fmt.Errorf("not master on borrow")
 				}
 				return nil
