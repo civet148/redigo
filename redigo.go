@@ -359,11 +359,7 @@ func (r *Client) ListPush(key string, v any, opts ...ListOption) (ret int64, err
 
 	var args []any
 	var values []any
-	if options.unwind {
-		values = unwind(v)
-	} else {
-		values = []any{v}
-	}
+	values = unwind(v)
 	args = append(args, key)
 	args = append(args, values...)
 

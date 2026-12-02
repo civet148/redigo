@@ -130,7 +130,7 @@ func TestRedigo_Del(t *testing.T) {
 func TestRedigo_List(t *testing.T) {
 	var err error
 	rediscli := NewClient(opts...)
-	_, err = rediscli.ListPush(redigoListKey, []string{"1", "3", "5", "7"}, WithUnwind())
+	_, err = rediscli.ListPush(redigoListKey, []string{"1", "3", "5", "7"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestRedigo_List(t *testing.T) {
 	t.Logf("list count %v range %+v", n, list)
 
 	list = []string{}
-	err = rediscli.ListPop(redigoListKey, 1, &list, WithRright())
+	err = rediscli.ListPop(redigoListKey, int(n), &list, WithRright())
 	if err != nil {
 		t.Fatal(err)
 	}

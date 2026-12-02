@@ -251,9 +251,8 @@ func WithEXRand(expiry time.Duration, randN int) SetOption {
 type ListOption func(*listOptions)
 
 type listOptions struct {
-	right  bool
-	block  bool
-	unwind bool
+	right bool
+	block bool
 }
 
 func parseListOptions(opts ...ListOption) *listOptions {
@@ -273,10 +272,5 @@ func WithRright() ListOption {
 func WithBlock() ListOption {
 	return func(o *listOptions) {
 		o.block = true
-	}
-}
-func WithUnwind() ListOption {
-	return func(o *listOptions) {
-		o.unwind = true
 	}
 }
