@@ -13,12 +13,13 @@ const (
 	redisPassword = "123456"
 )
 const (
-	redigoNotFoundKey = "redigoNotFoundKey"
-	redigoSetJsonKey  = "redigoSetJsonKey"
-	redigoSetIntKey   = "redigoSetIntKey"
-	redigoDelKey      = "redigoDelTestKey"
-	redigoListKey     = "redigoListKey"
-	redigoIncrKey     = "redigoIncrKey"
+	redigoNotFoundKey   = "redigoNotFoundKey"
+	redigoSetJsonKey    = "redigoSetJsonKey"
+	redigoSetIntKey     = "redigoSetIntKey"
+	redigoDelKey        = "redigoDelTestKey"
+	redigoListKey       = "redigoListKey"
+	redigoIncrKey       = "redigoIncrKey"
+	redigoIncrStringKey = "redigoIncrStringKey"
 )
 
 type User struct {
@@ -147,6 +148,15 @@ func TestRedigo_IncrDecr(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("Decr 10 return %v", ret)
+	err = rediscli.Set(redigoIncrStringKey, "abcdefg", WithEX(expireSeconds))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ret, err = rediscli.Incr(redigoIncrStringKey, 1)
+	if err == nil {
+		t.Fatalf("Key [%s] incr should return error", redigoIncrStringKey)
+	}
+	t.Logf("Incr 1 to string error: %s", err.Error())
 }
 
 func TestRedigo_List(t *testing.T) {
