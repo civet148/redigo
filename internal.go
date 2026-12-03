@@ -99,7 +99,7 @@ func (r *Client) scanReply(reply any, v any) error {
 			return err
 		}
 		elemVal.SetBool(b)
-	case reflect.Slice:
+	case reflect.Slice, reflect.Array:
 		if elemVal.Type().Elem().Kind() == reflect.Uint8 {
 			// 处理[]byte类型
 			b, err := redis.Bytes(reply, nil)
