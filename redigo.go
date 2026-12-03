@@ -320,7 +320,7 @@ func (r *Client) Expire(key string, expiration time.Duration) error {
 }
 
 // Incr increment the value of a key by 1 if v is nil, otherwise v must be an integer or float number
-func (r *Client) Incr(key string, v any) (reply any, err error) {
+func (r *Client) Incr(key string, v any) (ret int64, err error) {
 	conn, err := r.getConn()
 	if err != nil {
 		return 0, err
@@ -343,10 +343,17 @@ func (r *Client) Incr(key string, v any) (reply any, err error) {
 	if v != nil {
 		args = append(args, v)
 	}
-	return conn.Do(incr, args...)
+	var reply any
+	if reply, err = conn.Do(incr, args...); err != nil {
+		return 0, err
+	}
+	if err = r.scanReply(reply, &ret); err != nil {
+		return 0, err
+	}
+	return ret, nil
 }
 
-func (r *Client) Decr(key string, v ...int64) (reply any, err error) {
+func (r *Client) Decr(key string, v ...int64) (ret int64, err error) {
 	conn, err := r.getConn()
 	if err != nil {
 		return 0, err
@@ -356,7 +363,15 @@ func (r *Client) Decr(key string, v ...int64) (reply any, err error) {
 	if len(v) != 0 {
 		delta = v[0]
 	}
-	return conn.Do("DECRBY", key, delta)
+	var reply any
+	reply, err = conn.Do("DECRBY", key, delta)
+	if err != nil {
+		return 0, err
+	}
+	if err = r.scanReply(reply, &ret); err != nil {
+		return 0, err
+	}
+	return ret, nil
 }
 
 func (r *Client) ListPush(key string, v any, opts ...ListOption) (ret int64, err error) {

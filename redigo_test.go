@@ -18,6 +18,7 @@ const (
 	redigoSetIntKey   = "redigoSetIntKey"
 	redigoDelKey      = "redigoDelTestKey"
 	redigoListKey     = "redigoListKey"
+	redigoIncrKey     = "redigoIncrKey"
 )
 
 type User struct {
@@ -125,6 +126,27 @@ func TestRedigo_Del(t *testing.T) {
 	} else {
 		t.Fatalf("DEL key [%s] found, not expected", redigoDelKey)
 	}
+}
+
+func TestRedigo_IncrDecr(t *testing.T) {
+	// First, set a key to ensure it exists
+	rediscli := NewClient(opts...)
+	testValue := 100
+	err := rediscli.Set(redigoIncrKey, testValue, WithEX(expireSeconds))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ret int64
+	ret, err = rediscli.Incr(redigoIncrKey, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("Incr 1 return %v", ret)
+	ret, err = rediscli.Decr(redigoIncrKey, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("Decr 10 return %v", ret)
 }
 
 func TestRedigo_List(t *testing.T) {
