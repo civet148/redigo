@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 
 	"github.com/gomodule/redigo/redis"
 )
@@ -27,6 +28,31 @@ func isBasicType(v interface{}) bool {
 	default:
 		return false
 	}
+}
+
+// encodeRedisValue 将基本类型直接返回，其它类型统一 JSON 序列化为字符串，
+// 保证 Set/Hash/PubSub 等写入逻辑使用同一种编码方式。
+func encodeRedisValue(v any) (any, error) {
+	if isBasicType(v) {
+		return v, nil
+	}
+	data, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	return string(data), nil
+}
+
+func encodeRedisValues(values []any) ([]any, error) {
+	encoded := make([]any, len(values))
+	for i, value := range values {
+		v, err := encodeRedisValue(value)
+		if err != nil {
+			return nil, err
+		}
+		encoded[i] = v
+	}
+	return encoded, nil
 }
 
 func checkOK(reply any, err error) error {
@@ -147,4 +173,86 @@ func unwind(v any) (list []any) {
 
 	// 如果不是切片，直接包装成单元素切片返回
 	return []any{v}
+}
+
+type InfoSectionType string
+
+const (
+	InfoSectionServer      InfoSectionType = "Server"
+	InfoSectionClients     InfoSectionType = "Clients"
+	InfoSectionMemory      InfoSectionType = "Memory"
+	InfoSectionPersistence InfoSectionType = "Persistence"
+	InfoSectionStats       InfoSectionType = "Stats"
+	InfoSectionReplication InfoSectionType = "Replication"
+	InfoSectionCPU         InfoSectionType = "CPU"
+	InfoSectionModules     InfoSectionType = "Modules"
+	InfoSectionErrorStats  InfoSectionType = "Errorstats"
+	InfoSectionCluster     InfoSectionType = "Cluster"
+	InfoSectionKeyspace    InfoSectionType = "Keyspace"
+)
+
+// 只解析这些指定的 section
+var allowedSections = map[InfoSectionType]bool{
+	InfoSectionServer:      true,
+	InfoSectionClients:     true,
+	InfoSectionMemory:      true,
+	InfoSectionPersistence: true,
+	InfoSectionStats:       true,
+	InfoSectionReplication: true,
+	InfoSectionCPU:         true,
+	InfoSectionModules:     true,
+	InfoSectionErrorStats:  true,
+	InfoSectionCluster:     true,
+	InfoSectionKeyspace:    true,
+}
+
+// scanRedisInfo 解析 Redis INFO 命令返回的字符串
+// 返回 map[section]map[key]value 结构
+func scanRedisInfo(info string) map[InfoSectionType]map[string]string {
+	result := make(map[InfoSectionType]map[string]string)
+	var currentSection string
+	lines := strings.Split(info, "\n")
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+
+		// 处理 section 头，如 "# Server"
+		if strings.HasPrefix(line, "#") {
+			sectionName := strings.TrimSpace(strings.TrimPrefix(line, "#"))
+			// 如果不在允许的 section 列表中，置空当前 section 以忽略其内容
+			if allowedSections[InfoSectionType(sectionName)] {
+				currentSection = sectionName
+				if _, ok := result[InfoSectionType(currentSection)]; !ok {
+					result[InfoSectionType(currentSection)] = make(map[string]string)
+				}
+			} else {
+				currentSection = ""
+			}
+			continue
+		}
+
+		// 忽略不在允许 section 内的键值对
+		if currentSection == "" {
+			continue
+		}
+
+		// 处理 key:value 行，只按第一个冒号分割（兼容 value 中含冒号的情况，如 ip:port）
+		idx := strings.Index(line, ":")
+		if idx < 0 {
+			continue
+		}
+
+		key := strings.TrimSpace(line[:idx])
+		value := strings.TrimSpace(line[idx+1:])
+		if key == "" {
+			continue
+		}
+
+		result[InfoSectionType(currentSection)][key] = value
+	}
+
+	return result
 }

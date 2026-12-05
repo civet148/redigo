@@ -167,8 +167,8 @@ func TestRedigo_List(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var list []string
-	err = rediscli.ListRange(redigoListKey, 0, -1, &list)
+	var listNumber []int
+	err = rediscli.ListRange(redigoListKey, 0, -1, &listNumber)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,14 +177,14 @@ func TestRedigo_List(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("list count %v range %+v", n, list)
+	t.Logf("list count %v range %+v", n, listNumber)
 
-	list = []string{}
-	err = rediscli.ListPop(redigoListKey, int(n), &list, WithRright())
+	var listString []string
+	err = rediscli.ListPop(redigoListKey, int(n), &listString, WithRright())
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("list pop %+v", list)
+	t.Logf("list pop %+v", listString)
 }
 
 func TestUnwind(t *testing.T) {
@@ -210,4 +210,13 @@ func TestUnwind(t *testing.T) {
 	// 测试混合类型切片
 	mixed := []any{1, "hello", 3.14, true}
 	assert.Equal(t, mixed, unwind(mixed))
+}
+
+func TestRedigo_Info(t *testing.T) {
+	rediscli := NewClient(opts...)
+	info, err := rediscli.Info()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Log(info)
 }

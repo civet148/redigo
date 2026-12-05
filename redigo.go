@@ -1,7 +1,6 @@
 package redigo
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -196,15 +195,9 @@ func (r *Client) Set(key string, v any, opts ...SetOption) error {
 	}
 	defer conn.Close()
 
-	var data any
-	if isBasicType(v) {
-		data = v
-	} else {
-		jsonData, err := json.Marshal(v)
-		if err != nil {
-			return err
-		}
-		data = string(jsonData)
+	data, err := encodeRedisValue(v)
+	if err != nil {
+		return err
 	}
 	var args = []any{
 		key,
@@ -374,116 +367,23 @@ func (r *Client) Decr(key string, v ...int64) (ret int64, err error) {
 	return ret, nil
 }
 
-func (r *Client) ListPush(key string, v any, opts ...ListOption) (ret int64, err error) {
-	options := parseListOptions(opts...)
+func (r *Client) Info() (infos map[InfoSectionType]map[string]string, err error) {
+	infos = make(map[InfoSectionType]map[string]string)
 	conn, err := r.getConn()
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	defer conn.Close()
 
-	var args []any
-	var values []any
-	values = unwind(v)
-	args = append(args, key)
-	args = append(args, values...)
-
-	var reply any
-	if options.right {
-		if options.block {
-			reply, err = conn.Do("BRPUSH", args...)
-		} else {
-			reply, err = conn.Do("RPUSH", args...)
+	reply, err := conn.Do("INFO")
+	if err != nil {
+		if errors.Is(err, redis.ErrNil) {
+			return nil, nil
 		}
-	} else {
-		if options.block {
-			reply, err = conn.Do("BLPUSH", args...)
-		} else {
-			reply, err = conn.Do("LPUSH", args...)
-		}
+		return nil, err
 	}
-	if err != nil {
-		return 0, err
+	if reply == nil {
+		return infos, nil
 	}
-
-	if err = r.scanReply(reply, &ret); err != nil {
-		return 0, err
-	}
-	return ret, nil
-}
-
-// 阻塞模式(BRPOP/BLPOP) n表示超时时间(s), 否则n表示取值个数
-func (r *Client) ListPop(key string, n int, v any, opts ...ListOption) (err error) {
-	options := parseListOptions(opts...)
-	conn, err := r.getConn()
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-
-	var reply any
-	if options.right {
-		if options.block {
-			reply, err = conn.Do("BRPOP", key, n)
-		} else {
-			reply, err = conn.Do("RPOP", key, n)
-		}
-	} else {
-		if options.block {
-			reply, err = conn.Do("BLPOP", key, n)
-		} else {
-			reply, err = conn.Do("LPOP", key, n)
-		}
-	}
-	if err != nil {
-		return err
-	}
-
-	values, err := redis.Values(reply, err)
-	if err != nil {
-		return err
-	}
-
-	// 将结果扫描到切片
-	if err = redis.ScanSlice(values, v); err != nil {
-		return err
-	}
-	return nil
-}
-
-func (r *Client) ListLen(key string) (n int64, err error) {
-	conn, err := r.getConn()
-	if err != nil {
-		return 0, err
-	}
-	defer conn.Close()
-
-	reply, err := conn.Do("LLEN", key)
-	if err != nil {
-		return 0, err
-	}
-	if err = r.scanReply(reply, &n); err != nil {
-		return 0, err
-	}
-	return n, nil
-}
-
-func (r *Client) ListRange(key string, start, stop int64, v any) (err error) {
-	conn, err := r.getConn()
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-
-	// 执行 LRANGE 命令
-	values, err := redis.Values(conn.Do("LRANGE", key, start, stop))
-	if err != nil {
-		return err
-	}
-
-	// 将结果扫描到切片
-	if err = redis.ScanSlice(values, v); err != nil {
-		return err
-	}
-	return nil
+	return scanRedisInfo(string(reply.([]byte))), nil
 }
